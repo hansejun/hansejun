@@ -341,17 +341,22 @@ def button(path, icon_color, text, border, glow, icon_dy=0, light="#ffffff", del
             f'<rect x=".5" y=".5" width="{w-1}" height="{h-1}" rx="21" fill="url(#bg)" stroke="{border}"/>'
             f'<path transform="translate({x0} {13 + icon_dy}) scale(.67)" fill="{icon_color}" d="{path}"/>'
             f'<text x="{x0 + 16 + 9}" y="25.5" font-size="13" font-weight="600" fill="{T1}">{text}</text>')
-    # 테두리를 따라 한 바퀴 도는 빛: 짧은 점선 조각을 둘레(pathLength=100)를 따라 이동시킨다.
-    # 넓고 흐린 빛(번짐) + 가늘고 밝은 선(심지)을 겹쳐 은은하게 표현
-    ring = f'x="1" y="1" width="{w-2}" height="{h-2}" rx="20" fill="none" pathLength="100"'
-    body += (f'<rect class="orbit" {ring} stroke="url(#lg)" stroke-width="3" filter="url(#lb)" opacity=".9"/>'
-             f'<rect class="orbit" {ring} stroke="url(#lg)" stroke-width="1.2"/>')
-    defs = (f'<defs><filter id="lb" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter>'
-            f'<linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="{light}"/>'
-            f'<stop offset="1" stop-color="{light}" stop-opacity=".85"/></linearGradient></defs>')
+    # 테두리 뒤에서 부드럽게 번진 빛 줄기가 천천히 회전하며 테두리만 비추게 한다.
+    # (빛 줄기를 흐리게 만든 뒤 테두리 모양 마스크로 잘라, 끝이 자연스럽게 사라지도록 함)
+    cx, cy = w / 2, h / 2
+    beam = (f'<g class="sweep"><polygon points="{cx},{cy} {cx + 150},{cy - 46} {cx + 150},{cy + 46}" '
+            f'fill="{light}" filter="url(#soft)"/></g>')
+    ring = f'x="1" y="1" width="{w-2}" height="{h-2}" rx="20" fill="none" stroke="#fff"'
+    body += (f'<g mask="url(#edge)" opacity=".95">{beam}</g>'          # 선명한 테두리 빛
+             f'<g mask="url(#halo)" opacity=".35">{beam}</g>')         # 테두리 주변 은은한 번짐
+    defs = (f'<defs><filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>'
+            f'<filter id="hb"><feGaussianBlur stdDeviation="1.5"/></filter>'
+            f'<mask id="edge" maskUnits="userSpaceOnUse"><rect {ring} stroke-width="1.2"/></mask>'
+            f'<mask id="halo" maskUnits="userSpaceOnUse"><rect {ring} stroke-width="4" filter="url(#hb)"/></mask></defs>')
     style = (f"text{{font-family:{FONT};}}"
-             f".orbit{{stroke-dasharray:14 86;stroke-linecap:round;animation:orbit 4.5s linear infinite;animation-delay:-{delay}s}}"
-             "@keyframes orbit{from{stroke-dashoffset:0}to{stroke-dashoffset:-100}}")
+             f".sweep{{transform-box:view-box;transform-origin:{cx}px {cy}px;"
+             f"animation:sweep 6s linear infinite;animation-delay:-{delay}s}}"
+             "@keyframes sweep{to{transform:rotate(360deg)}}")
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
             f'<style>{style}</style>{defs}{body}</svg>')
 
@@ -362,7 +367,7 @@ if __name__ == "__main__":
     (OUT / "bento.svg").write_text(bento())
     (OUT / "stack.svg").write_text(stack())
     (OUT / "btn-github.svg").write_text(button(GITHUB_PATH, T1, "GitHub", "#ffffff22", "#ffffff", light="#ffffff"))
-    (OUT / "btn-email.svg").write_text(button(GMAIL_PATH, "#e0574a", "Gmail", "#e0574a3a", "#e0574a", icon_dy=.4, light="#ff9a8f", delay=2.2))
+    (OUT / "btn-email.svg").write_text(button(GMAIL_PATH, "#e0574a", "Gmail", "#e0574a3a", "#e0574a", icon_dy=.4, light="#ff9a8f", delay=3))
     token = os.environ.get("GITHUB_TOKEN")
     if token:
         (OUT / "stats.svg").write_text(stats_card(fetch_stats(token)))
