@@ -279,14 +279,17 @@ GMAIL_PATH = ("M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16
               "C21.69 2.28 24 3.434 24 5.457z")
 
 
-def button(path, icon_color, text, border, glow):
+def button(path, icon_color, text, border, glow, icon_dy=0):
     w, h = 132, 42
-    body = (f'<defs><radialGradient id="bg" cx="25%" cy="50%" r="80%"><stop offset="0" stop-color="{glow}" stop-opacity=".22"/>'
+    # 아이콘(16px) + 간격(9px) + 글자 묶음을 버튼 가운데에 놓는다
+    content_w = 16 + 9 + len(text) * 13 * 0.6
+    x0 = round((w - content_w) / 2, 1)
+    body = (f'<defs><radialGradient id="bg" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="{glow}" stop-opacity=".22"/>'
             f'<stop offset="1" stop-color="{glow}" stop-opacity="0"/></radialGradient></defs>'
             f'<rect x=".5" y=".5" width="{w-1}" height="{h-1}" rx="21" fill="#0d0e11"/>'
             f'<rect x=".5" y=".5" width="{w-1}" height="{h-1}" rx="21" fill="url(#bg)" stroke="{border}"/>'
-            f'<path transform="translate(26 13) scale(.67)" fill="{icon_color}" d="{path}"/>'
-            f'<text x="52" y="25.5" font-size="13" font-weight="600" fill="{T1}">{text}</text>')
+            f'<path transform="translate({x0} {13 + icon_dy}) scale(.67)" fill="{icon_color}" d="{path}"/>'
+            f'<text x="{x0 + 16 + 9}" y="25.5" font-size="13" font-weight="600" fill="{T1}">{text}</text>')
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
             f'<style>text{{font-family:{FONT};}}</style>{body}</svg>')
 
@@ -297,7 +300,7 @@ if __name__ == "__main__":
     (OUT / "bento.svg").write_text(bento())
     (OUT / "stack.svg").write_text(stack())
     (OUT / "btn-github.svg").write_text(button(GITHUB_PATH, T1, "GitHub", "#ffffff33", "#ffffff"))
-    (OUT / "btn-email.svg").write_text(button(GMAIL_PATH, "#e0574a", "Gmail", "#e0574a55", "#e0574a"))
+    (OUT / "btn-email.svg").write_text(button(GMAIL_PATH, "#e0574a", "Gmail", "#e0574a55", "#e0574a", icon_dy=.4))
     token = os.environ.get("GITHUB_TOKEN")
     if token:
         (OUT / "stats.svg").write_text(stats_card(fetch_stats(token)))

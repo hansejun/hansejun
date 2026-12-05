@@ -3,7 +3,7 @@
 # 출처 (Pexels 라이선스: 무료 사용·수정 가능)
 #   about.gif  ← https://www.pexels.com/video/28561594/  (Chandresh Uike)
 #   focus.gif  ← https://www.pexels.com/video/34768973/  (Nicola Narracci)
-#   lately.gif ← https://www.pexels.com/video/29471049/  (Chandresh Uike)
+#   lately.gif ← https://www.pexels.com/video/34645674/  (Chandresh Uike)
 # 사용법: bash scripts/make_bg_gifs.sh  (저장소 루트에서 실행)
 set -euo pipefail
 
@@ -13,7 +13,7 @@ mkdir -p "$OUT"
 
 curl -sL -o "$TMP/about.mp4"  https://videos.pexels.com/video-files/28561594/12421537_640_360_30fps.mp4
 curl -sL -o "$TMP/focus.mp4"  https://videos.pexels.com/video-files/34768973/14740597_640_360_30fps.mp4
-curl -sL -o "$TMP/lately.mp4" https://videos.pexels.com/video-files/29471049/12686159_640_360_30fps.mp4
+curl -sL -o "$TMP/lately.mp4" https://videos.pexels.com/video-files/34645674/14684112_640_360_30fps.mp4
 
 # make <이름> <시작초> <자를높이> <출력크기> <틴트 r g b>
 # 흑백으로 바꾼 뒤 팔레트 색으로 물들이고, 앞뒤로 재생(핑퐁)해 끊김 없이 반복되게 한다.
@@ -30,7 +30,7 @@ make() {
 
 make about  4 308 360:174 0.86 0.58 0.66   # 와인빛
 make focus  2 275 200:86  0.64 0.58 0.92   # 바이올렛
-make lately 6 275 240:103 0.60 0.62 0.94 0.10 1.6   # 푸른 바이올렛 (원본이 어두워 밝게 보정)
+make lately 2 275 240:103 0.60 0.62 0.94   # 푸른 바이올렛 (빛줄기·렌즈 플레어)
 
 rm -rf "$TMP"
 ls -la "$OUT"
