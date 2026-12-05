@@ -6,7 +6,7 @@ on:
     - cron: "0 15 * * *" # 매일 한국 시간 00:00
   push:
     branches: [main]
-    paths: ["scripts/build_svgs.py"]
+    paths: ["scripts/build_svgs.py", "assets/bg/**"]
   workflow_dispatch:
 
 permissions:

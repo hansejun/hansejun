@@ -7,6 +7,7 @@ GitHub Actions(.github/workflows/build-svgs.yml)가 매일 이 스크립트를 �
 
 색 위계: 히어로(가장 밝음) > 두 번째 줄(움직이는 장면) > 통계 > 스택(가장 어둡고 흐림)
 """
+import base64
 import json
 import os
 import urllib.request
@@ -31,7 +32,8 @@ T1 = "#f4f4f5"   # 가장 중요한 글자 (이름, 수치)
 T2 = "#c8cad0"   # 본문, 태그
 T3 = "#7d828c"   # 라벨
 T4 = "#5a5e67"   # 가장 약한 정보
-SAGE, WINE, PLUM, SLATE, SAND = "#4f6e60", "#6d3b47", "#4c4664", "#3f5866", "#6f6450"
+# 색은 바이올렛 계열 + 와인 포인트 한 가지로만 사용
+VIOLET, WINE, INDIGO = "#564b85", "#6a3546", "#2c3160"
 
 W = 840
 FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif"
@@ -108,9 +110,9 @@ def label(x, y, s, anchor="start", fill=T3, size=10.5):
 def hero():
     h = 300
     inner = blobs([
-        (150, 250, 180, SAGE, .95, "d1"),
-        (700, 70, 170, WINE, .9, "d2"),
-        (440, 320, 160, PLUM, .8, "d3"),
+        (160, 250, 190, VIOLET, .95, "d1"),
+        (700, 70, 170, WINE, .85, "d2"),
+        (450, 330, 170, INDIGO, .9, "d3"),
     ])
     # 가운데 은은한 동심원
     inner += (f'<circle cx="{W/2}" cy="150" r="190" fill="none" stroke="#ffffff08"/>'
@@ -123,18 +125,12 @@ def hero():
     return svg(W, h, body, defs)
 
 
-# ---------------------------------------------------------------- 2. 벤토 (움직이는 장면)
-def wave_path(x0, y0, amp, period, length):
-    """x0부터 length만큼 이어지는 사인 곡선(2차 베지어 근사)."""
-    d = f"M{x0},{y0}"
-    q = period / 4
-    x = x0
-    sign = -1
-    while x < x0 + length:
-        d += f" Q{x + q},{y0 + sign * amp} {x + 2*q},{y0}"
-        x += 2 * q
-        sign *= -1
-    return d
+# ---------------------------------------------------------------- 2. 벤토 (움직이는 이미지 배경)
+def gif(name, x, y, w, h, opacity):
+    """assets/bg/<name>.gif를 SVG 안에 직접 넣는다. GitHub는 외부 이미지를 막기 때문."""
+    data = base64.b64encode((OUT / "bg" / f"{name}.gif").read_bytes()).decode()
+    return (f'<image x="{x}" y="{y}" width="{w}" height="{h}" preserveAspectRatio="xMidYMid slice" '
+            f'opacity="{opacity}" href="data:image/gif;base64,{data}"/>')
 
 
 def bento():
@@ -142,91 +138,41 @@ def bento():
     rw = W - lw - gap
     sh = (h - gap) / 2
     rx = lw + gap
-    defs_all = ""
-
-    # 왼쪽 ABOUT: 흐르는 물결 선 + 떠오르는 입자
-    period = 180
-    waves = ""
-    for i in range(7):
-        y = 60 + i * 26
-        op = .10 + .05 * (3 - abs(3 - i))
-        dur = 9 + i * 1.7
-        waves += (f'<path class="wave" style="animation-duration:{dur}s" d="{wave_path(-period, y, 10 + i*2, period, lw + period*2)}" '
-                  f'fill="none" stroke="#e7b7c0" stroke-opacity="{op:.2f}" stroke-width="1"/>')
-    particles = ""
-    for i in range(16):
-        px = 30 + (i * 67) % (lw - 40)
-        dur = 6 + (i * 1.3) % 5
-        delay = (i * .9) % dur
-        particles += (f'<circle class="rise" style="animation-duration:{dur:.1f}s;animation-delay:-{delay:.1f}s" '
-                      f'cx="{px}" cy="{h - 10}" r="{1 + (i % 3) * .4:.1f}" fill="#f0d5da"/>')
-    about_inner = (blobs([(430, 40, 160, WINE, .9, "d1"), (70, 250, 120, PLUM, .6, "d2")])
-                   + f'<g mask="url(#fadeL)">{waves}</g>{particles}')
+    defs = (
+        # 왼쪽 카드: 글자 쪽(왼쪽)을 어둡게 눌러 가독성 확보
+        f'<linearGradient id="shadeL" x1="0" x2="1"><stop offset="0" stop-color="{BG}" stop-opacity=".85"/>'
+        f'<stop offset=".55" stop-color="{BG}" stop-opacity=".3"/><stop offset="1" stop-color="{BG}" stop-opacity="0"/></linearGradient>'
+        # 오른쪽 카드: 아래쪽을 어둡게
+        f'<linearGradient id="shadeB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{BG}" stop-opacity=".15"/>'
+        f'<stop offset="1" stop-color="{BG}" stop-opacity=".85"/></linearGradient>'
+    )
+    about_inner = (gif("about", 0, 0, lw, h, .75)
+                   + blobs([(470, 30, 150, WINE, .55, "d1")])
+                   + f'<rect width="{lw}" height="{h}" fill="url(#shadeL)"/>')
     d1, b1 = frame(0, 0, lw, h, "a", about_inner)
-    defs_all += d1 + (f'<linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".15"/>'
-                      f'<stop offset=".55" stop-color="#fff"/></linearGradient>'
-                      f'<mask id="fadeL"><rect width="{lw}" height="{h}" fill="url(#gl)"/></mask>')
+    side_bodies = ""
+    for i, name in enumerate(["focus", "lately"]):
+        t = i * (sh + gap)
+        inner = (gif(name, rx, t, rw, sh, .8)
+                 + blobs([(rx + rw / 2, t, 90, VIOLET, .45, "d2" if i == 0 else "d3")])
+                 + f'<rect x="{rx}" y="{t}" width="{rw}" height="{sh}" fill="url(#shadeB)"/>')
+        d, b = frame(rx, t, rw, sh, f"s{i}", inner)
+        defs += d
+        side_bodies += b
+
     x0 = 32
     about = (label(x0, 112, "ABOUT", fill=T3)
              + "".join(f'<text class="fade f{i+2}" x="{x0}" y="{152 + i*36}" font-size="30" font-weight="700" '
                        f'fill="{T1}" letter-spacing="-.6">{esc(line)}</text>' for i, line in enumerate(ABOUT_LINES))
              + f'<text class="fade f4 mono" x="{x0}" y="{h-30}" font-size="13" fill="{T3}">› {esc(ABOUT_SUB)}'
                f'<tspan class="cursor" fill="{T1}">_</tspan></text>')
-
-    # 오른쪽 위: 지평선으로 흘러가는 원근 격자
-    hy = 44  # 지평선 높이
-    vx = rx + rw / 2
-    grid = ""
-    for i in range(-8, 9):
-        grid += f'<line x1="{vx}" y1="{hy}" x2="{vx + i*46}" y2="{sh}" stroke="#9fc3cf" stroke-opacity=".22"/>'
-    hl = "".join(f'<line x1="{rx}" x2="{rx + rw}" y1="{hy + k*14}" y2="{hy + k*14}" stroke="#9fc3cf" stroke-opacity=".22"/>'
-                 for k in range(0, 8))
-    grid += f'<g class="scroll">{hl}</g>'
-    grid_inner = (blobs([(rx + rw / 2, hy, 90, SLATE, 1, "d2")])
-                  + f'<g mask="url(#fadeG)">{grid}</g>'
-                  + f'<rect x="{rx}" y="{hy-1}" width="{rw}" height="1.2" fill="#cfe3ea" opacity=".35"/>')
-    d2, b2 = frame(rx, 0, rw, sh, "b", grid_inner)
-    defs_all += d2 + (f'<linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
-                      f'<stop offset=".35" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#fff"/></linearGradient>'
-                      f'<mask id="fadeG" maskUnits="userSpaceOnUse"><rect x="{rx}" y="{hy}" width="{rw}" height="{sh-hy}" fill="url(#gg)"/></mask>')
-
-    # 오른쪽 아래: 반짝이는 별 + 천천히 도는 궤도
-    top = sh + gap
-    cx, cy = rx + rw / 2, top + 36
-    stars = ""
-    for i in range(28):
-        sx = rx + 10 + (i * 97) % (rw - 20)
-        sy = top + 8 + (i * 53) % (sh - 16)
-        stars += (f'<circle class="tw" style="animation-delay:-{(i*.37)%4:.2f}s" cx="{sx}" cy="{sy:.1f}" '
-                  f'r="{.6 + (i % 3) * .35:.2f}" fill="#efe6d2"/>')
-    orbit = (f'<g transform="translate({cx} {cy:.1f}) scale(1 .32)">'
-             f'<circle r="70" fill="none" stroke="#efe6d2" stroke-opacity=".18"/>'
-             f'<g class="spin"><circle cx="70" cy="0" r="3.2" fill="#f4ecdc"/></g></g>'
-             f'<circle cx="{cx}" cy="{cy:.1f}" r="5" fill="#f4ecdc" opacity=".9"/>'
-             f'<circle cx="{cx}" cy="{cy:.1f}" r="14" fill="#f4ecdc" opacity=".08"/>')
-    star_inner = blobs([(rx + 40, top + sh, 100, SAND, .8, "d3")]) + stars + orbit
-    d3, b3 = frame(rx, top, rw, sh, "d", star_inner)
-    defs_all += d3
-
     side = ""
     for i, (lab, value) in enumerate(SIDE_CARDS):
         t = i * (sh + gap)
-        side += (label(rx + rw / 2, t + 78, lab, anchor="middle", size=10)
-                 + f'<text x="{rx + rw/2}" y="{t + 102}" font-size="17" font-weight="600" fill="{T1}" text-anchor="middle">{esc(value)}</text>')
-
-    style = """
-      .wave { animation: flow linear infinite; }
-      @keyframes flow { to { transform: translateX(180px); } }
-      .rise { opacity: 0; animation: rise ease-in infinite; }
-      @keyframes rise { 0% { opacity: 0; transform: translateY(0); } 20% { opacity: .55; } 100% { opacity: 0; transform: translateY(-200px); } }
-      .scroll { animation: scroll 2.4s linear infinite; }
-      @keyframes scroll { to { transform: translateY(14px); } }
-      .tw { animation: tw 4s ease-in-out infinite; }
-      @keyframes tw { 0%,100% { opacity: .15; } 50% { opacity: .9; } }
-      .spin { animation: spin 14s linear infinite; }
-      @keyframes spin { to { transform: rotate(360deg); } }
-    """
-    return svg(W, h, b1 + b2 + b3 + about + side, defs_all, style)
+        side += (label(rx + rw / 2, t + sh - 44, lab, anchor="middle", size=10, fill="#a3a6b4")
+                 + f'<text x="{rx + rw/2}" y="{t + sh - 20}" font-size="17" font-weight="600" fill="{T1}" '
+                   f'text-anchor="middle">{esc(value)}</text>')
+    return svg(W, h, b1 + side_bodies + about + side, d1 + defs)
 
 
 # ---------------------------------------------------------------- 3. 통계
@@ -263,7 +209,7 @@ def fetch_stats(token):
 
 def stats_card(s):
     h = 256
-    inner = blobs([(120, 260, 150, SAGE, .55, "d1"), (760, 0, 150, PLUM, .55, "d2")])
+    inner = blobs([(120, 270, 150, VIOLET, .35, "d1"), (760, -10, 150, INDIGO, .45, "d2")])
     defs, body = frame(0, 0, W, h, "st", inner)
     items = [("CONTRIBUTIONS", s["contrib"]), ("ACTIVE DAYS", s["active"]), ("PULL REQUESTS", s["prs"]),
              ("ISSUES", s["issues"]), ("REPOSITORIES", s["repos"]), ("FOLLOWERS", s["followers"])]
@@ -300,7 +246,7 @@ def stats_card(s):
     # 최근 22주 기여 히트맵 (단일 색 명도 단계)
     weeks = s["weeks"][-22:]
     mx = max([c for w in weeks for c in w] + [1])
-    levels = ["#ffffff0a", "#3d5249", "#557265", "#7a9a8b", "#b5cfc2"]
+    levels = ["#ffffff0a", "#3a3557", "#554d82", "#7d74b0", "#bdb6e6"]
     body += label(rx0, 132, "RECENT ACTIVITY")
     for wi, wk in enumerate(weeks):
         for di, c in enumerate(wk):
@@ -313,13 +259,13 @@ def stats_card(s):
 # ---------------------------------------------------------------- 4. 스택 (가장 어둡고 흐리게)
 def stack():
     h = 190
-    inner = blobs([(130, 30, 150, WINE, .4, "d1"), (720, 190, 170, SAGE, .4, "d2"), (430, 100, 140, PLUM, .25, "d3")],
+    inner = blobs([(140, 20, 150, WINE, .18, "d1"), (720, 200, 170, VIOLET, .2, "d2")],
                   flt="blurHeavy")
-    defs, body = frame(0, 0, W, h, "s", inner, fill="#08090b")
+    defs, body = frame(0, 0, W, h, "s", inner, fill="#050507")
     half = (len(STACK) + 1) // 2
     body += (label(W / 2, 48, "STACK", anchor="middle", fill=T4)
-             + f'<g class="fade">{pill_row(STACK[:half], 78, fg="#a9adb5", bg="#ffffff08")}</g>'
-             + f'<g class="fade f2">{pill_row(STACK[half:], 116, fg="#a9adb5", bg="#ffffff08")}</g>')
+             + f'<g class="fade">{pill_row(STACK[:half], 78, fg="#8e929c", bg="#ffffff06")}</g>'
+             + f'<g class="fade f2">{pill_row(STACK[half:], 116, fg="#8e929c", bg="#ffffff06")}</g>')
     return svg(W, h, body, defs)
 
 
