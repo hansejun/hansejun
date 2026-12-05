@@ -179,7 +179,27 @@ def bento():
 GQL = """query($login:String!){user(login:$login){
   followers{totalCount} pullRequests{totalCount} issues{totalCount}
   repositories(ownerAffiliations:OWNER,isFork:false,first:100,privacy:PUBLIC){totalCount nodes{primaryLanguage{name}}}
-  contributionsCollection{contributionCalendar{totalContributions weeks{contributionDays{contributionCount}}}}}}"""
+  contributionsCollection{contributionCalendar{totalContributions weeks{contributionDays{contributionCount date}}}}}}"""
+
+
+def monthly(days):
+    """일별 기여를 월별로 합쳐 최근 12개월만 돌려준다. [('2026-01', 123), ...]"""
+    sums = {}
+    for d in days:
+        k = d["date"][:7]
+        sums[k] = sums.get(k, 0) + d["contributionCount"]
+    return sorted(sums.items())[-12:]
+
+
+def smooth_path(pts):
+    """점들을 지나는 부드러운 곡선(Catmull-Rom → 3차 베지어)."""
+    d = f"M{pts[0][0]:.1f},{pts[0][1]:.1f}"
+    for i in range(len(pts) - 1):
+        p0 = pts[max(i - 1, 0)]; p1 = pts[i]; p2 = pts[i + 1]; p3 = pts[min(i + 2, len(pts) - 1)]
+        c1 = (p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)
+        c2 = (p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)
+        d += f" C{c1[0]:.1f},{c1[1]:.1f} {c2[0]:.1f},{c2[1]:.1f} {p2[0]:.1f},{p2[1]:.1f}"
+    return d
 
 
 def fetch_stats(token):
@@ -204,6 +224,7 @@ def fetch_stats(token):
         "followers": u["followers"]["totalCount"],
         "langs": sorted(langs.items(), key=lambda x: -x[1]),
         "weeks": [[d["contributionCount"] for d in w["contributionDays"]] for w in cal["weeks"]],
+        "months": monthly(days),
     }
 
 
@@ -211,15 +232,37 @@ def stats_card(s):
     h = 256
     inner = blobs([(120, 270, 150, VIOLET, .35, "d1"), (760, -10, 150, INDIGO, .45, "d2")])
     defs, body = frame(0, 0, W, h, "st", inner)
-    items = [("CONTRIBUTIONS", s["contrib"]), ("ACTIVE DAYS", s["active"]), ("PULL REQUESTS", s["prs"]),
-             ("ISSUES", s["issues"]), ("REPOSITORIES", s["repos"]), ("FOLLOWERS", s["followers"])]
+    # ---- 왼쪽: 월별 기여 영역 차트 ----
     body += label(32, 44, "GITHUB · LAST 12 MONTHS")
-    for i, (lab, val) in enumerate(items):
-        x = 32 + (i % 3) * 140
-        y = 104 + (i // 3) * 82
-        body += (f'<text class="fade f{1 + i//3}" x="{x}" y="{y}" font-size="30" font-weight="700" fill="{T1}" '
-                 f'letter-spacing="-.8">{val:,}</text>'
-                 f'<text x="{x}" y="{y + 22}" font-size="9.5" fill="{T3}" letter-spacing="2.5">{lab}</text>')
+    total = f'{s["contrib"]:,}'
+    body += (f'<text class="fade" x="32" y="82" font-size="26" font-weight="700" fill="{T1}" letter-spacing="-.6">{total}</text>'
+             f'<text class="fade" x="{32 + len(total) * 14 + 6}" y="82" font-size="11" fill="{T3}">contributions</text>'
+             f'<text x="440" y="82" font-size="10.5" fill="{T3}" text-anchor="end">'
+             f'{s["prs"]:,} PRs · {s["issues"]:,} issues · {s["repos"]} repos</text>')
+    months = s["months"]
+    cx0, cx1, cy0, cy1 = 40, 432, 104, 196   # 차트 영역
+    mx = max([v for _, v in months] + [1])
+    step = (cx1 - cx0) / (len(months) - 1)
+    pts = [(cx0 + i * step, cy1 - (v / mx) * (cy1 - cy0)) for i, (_, v) in enumerate(months)]
+    line = smooth_path(pts)
+    area = line + f" L{cx1},{cy1} L{cx0},{cy1} Z"
+    defs += (f'<linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8f86c9" stop-opacity=".45"/>'
+             f'<stop offset="1" stop-color="#8f86c9" stop-opacity="0"/></linearGradient>')
+    for k in range(3):  # 옅은 가로 보조선
+        gy = cy0 + k * (cy1 - cy0) / 2
+        body += f'<line x1="{cx0}" x2="{cx1}" y1="{gy}" y2="{gy}" stroke="#ffffff" stroke-opacity=".05" stroke-dasharray="2 4"/>'
+    body += (f'<path class="area" d="{area}" fill="url(#area)"/>'
+             f'<path class="draw" d="{line}" fill="none" stroke="#c9c3ee" stroke-width="1.6" pathLength="1"/>')
+    peak = max(range(len(months)), key=lambda i: months[i][1])
+    for i, (x, y) in enumerate(pts):
+        last = i == len(pts) - 1
+        body += f'<circle class="dot" style="animation-delay:{1.2 + i*.06:.2f}s" cx="{x:.1f}" cy="{y:.1f}" r="{3 if last else 2}" fill="{T1 if last else "#a59dd6"}"/>'
+        mname = date(int(months[i][0][:4]), int(months[i][0][5:]), 1).strftime("%b")
+        body += f'<text x="{x:.1f}" y="{cy1 + 20}" font-size="9" fill="{T3 if last else T4}" text-anchor="middle">{mname}</text>'
+    lx, ly = pts[-1]
+    body += f'<circle class="ping" cx="{lx:.1f}" cy="{ly:.1f}" r="3" fill="none" stroke="{T1}"/>'
+    px, py = pts[peak]
+    body += f'<text class="dot" style="animation-delay:1.6s" x="{px:.1f}" y="{py - 9:.1f}" font-size="10" font-weight="600" fill="{T2}" text-anchor="middle">{months[peak][1]:,}</text>'
     body += f'<line x1="470" y1="32" x2="470" y2="{h-32}" stroke="{STROKE}"/>'
 
     # 언어 막대: 상위 3개 + 기타를 같은 계열의 명도 단계로 표현 (저장소 수 기준)
@@ -253,7 +296,15 @@ def stats_card(s):
             lv = 0 if c == 0 else min(4, 1 + int(3 * c / mx))
             body += f'<rect x="{rx0 + wi*14}" y="{142 + di*14}" width="11" height="11" rx="2.5" fill="{levels[lv]}"/>'
     body += f'<text x="{W-24}" y="{h-12}" font-size="9" fill="{T4}" text-anchor="end">updated {date.today().isoformat()}</text>'
-    return svg(W, h, body, defs)
+    style = """
+      .draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 2s ease-out .3s forwards; }
+      @keyframes draw { to { stroke-dashoffset: 0; } }
+      .area { opacity: 0; animation: fade 1.4s ease-out 1s forwards; }
+      .dot { opacity: 0; animation: fade .5s ease-out forwards; }
+      .ping { transform-box: fill-box; transform-origin: center; animation: ping 2.4s ease-out 2.2s infinite; opacity: 0; }
+      @keyframes ping { 0% { opacity: .8; transform: scale(1); } 100% { opacity: 0; transform: scale(3.2); } }
+    """
+    return svg(W, h, body, defs, style)
 
 
 # ---------------------------------------------------------------- 4. 스택 (가장 어둡고 흐리게)
