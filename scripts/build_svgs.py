@@ -279,7 +279,7 @@ GMAIL_PATH = ("M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16
               "C21.69 2.28 24 3.434 24 5.457z")
 
 
-def button(path, icon_color, text, border, glow, icon_dy=0):
+def button(path, icon_color, text, border, glow, icon_dy=0, light="#ffffff", delay=0):
     w, h = 132, 42
     # 아이콘(16px) + 간격(9px) + 글자 묶음을 버튼 가운데에 놓는다
     content_w = 16 + 9 + len(text) * 13 * 0.6
@@ -290,8 +290,19 @@ def button(path, icon_color, text, border, glow, icon_dy=0):
             f'<rect x=".5" y=".5" width="{w-1}" height="{h-1}" rx="21" fill="url(#bg)" stroke="{border}"/>'
             f'<path transform="translate({x0} {13 + icon_dy}) scale(.67)" fill="{icon_color}" d="{path}"/>'
             f'<text x="{x0 + 16 + 9}" y="25.5" font-size="13" font-weight="600" fill="{T1}">{text}</text>')
+    # 테두리를 따라 한 바퀴 도는 빛: 짧은 점선 조각을 둘레(pathLength=100)를 따라 이동시킨다.
+    # 넓고 흐린 빛(번짐) + 가늘고 밝은 선(심지)을 겹쳐 은은하게 표현
+    ring = f'x="1" y="1" width="{w-2}" height="{h-2}" rx="20" fill="none" pathLength="100"'
+    body += (f'<rect class="orbit" {ring} stroke="url(#lg)" stroke-width="3" filter="url(#lb)" opacity=".9"/>'
+             f'<rect class="orbit" {ring} stroke="url(#lg)" stroke-width="1.2"/>')
+    defs = (f'<defs><filter id="lb" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter>'
+            f'<linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="{light}"/>'
+            f'<stop offset="1" stop-color="{light}" stop-opacity=".85"/></linearGradient></defs>')
+    style = (f"text{{font-family:{FONT};}}"
+             f".orbit{{stroke-dasharray:14 86;stroke-linecap:round;animation:orbit 4.5s linear infinite;animation-delay:-{delay}s}}"
+             "@keyframes orbit{from{stroke-dashoffset:0}to{stroke-dashoffset:-100}}")
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
-            f'<style>text{{font-family:{FONT};}}</style>{body}</svg>')
+            f'<style>{style}</style>{defs}{body}</svg>')
 
 
 if __name__ == "__main__":
@@ -299,8 +310,8 @@ if __name__ == "__main__":
     (OUT / "hero.svg").write_text(hero())
     (OUT / "bento.svg").write_text(bento())
     (OUT / "stack.svg").write_text(stack())
-    (OUT / "btn-github.svg").write_text(button(GITHUB_PATH, T1, "GitHub", "#ffffff33", "#ffffff"))
-    (OUT / "btn-email.svg").write_text(button(GMAIL_PATH, "#e0574a", "Gmail", "#e0574a55", "#e0574a", icon_dy=.4))
+    (OUT / "btn-github.svg").write_text(button(GITHUB_PATH, T1, "GitHub", "#ffffff22", "#ffffff", light="#ffffff"))
+    (OUT / "btn-email.svg").write_text(button(GMAIL_PATH, "#e0574a", "Gmail", "#e0574a3a", "#e0574a", icon_dy=.4, light="#ff9a8f", delay=2.2))
     token = os.environ.get("GITHUB_TOKEN")
     if token:
         (OUT / "stats.svg").write_text(stats_card(fetch_stats(token)))
